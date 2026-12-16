@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -46,24 +46,34 @@
       </div>
       <div>
         <h1 class="font-extrabold text-white text-[17px] leading-none">Alislamiah API Studio</h1>
-        <p class="text-[11px] text-white/85">تحدث مع Gemalot</p>
+        <p class="text-[11px] text-white/85">Chat with Gemalot</p>
       </div>
     </div>
 
-    <button onclick="downloadProject()" 
-            class="bg-white/20 hover:bg-white/30 text-sm font-bold px-3 py-1.5 rounded-lg transition">
-      تحميل المشروع
-    </button>
+    <div class="flex items-center gap-2">
+      <button id="installBtn" onclick="showInstallOptions()"
+              class="hidden bg-black/30 hover:bg-black/40 text-sm font-bold px-3 py-1.5 rounded-lg transition">
+        Install
+      </button>
+      <a id="publishBtn" href="https://Alislamiah.github.io/Alislamiah-_net.-store" target="_blank"
+         class="hidden bg-white/20 hover:bg-white/30 text-sm font-bold px-3 py-1.5 rounded-lg transition">
+        Publish your app
+      </a>
+      <button onclick="downloadProject()"
+              class="bg-white/20 hover:bg-white/30 text-sm font-bold px-3 py-1.5 rounded-lg transition">
+        Download Project
+      </button>
+    </div>
   </header>
 
   <!-- Main -->
   <main class="flex flex-1 pt-14">
-    
+
     <!-- Chat -->
     <section class="flex-1 flex flex-col max-w-3xl mx-auto w-full relative">
-      
+
       <div id="chatContainer" class="flex-1 overflow-y-auto chat-scroll p-4 pb-36 space-y-4">
-        
+
         <!-- Welcome -->
         <div id="welcomeBox" class="text-center py-14">
           <div class="w-20 h-20 mx-auto mb-5">
@@ -79,22 +89,22 @@
               <path d="M50 5 L95 50 L50 95 L5 50 Z" fill="url(#bigDiamond)"/>
             </svg>
           </div>
-          
+
           <h2 class="text-3xl font-extrabold gradient-text mb-2">Alislamiah API Studio</h2>
           <p class="text-gray-400 text-sm max-w-md mx-auto">
-            أنا <span class="text-yellow-400 font-bold">Gemalot</span>، أخبرني ماذا تريد أن أصنع لك
+            I'm <span class="text-yellow-400 font-bold">Gemalot</span>, tell me what you want me to build for you
           </p>
-          
+
           <div class="mt-8 flex flex-wrap justify-center gap-2">
-            <button onclick="sendExample('ابنِ موقع مطعم جزائري حديث')" 
+            <button onclick="sendExample('Build a modern Algerian restaurant website')"
                     class="bg-gray-800 hover:bg-gray-700 text-sm px-4 py-2 rounded-full transition">
-              موقع مطعم
+              Restaurant Website
             </button>
-            <button onclick="sendExample('اصنع تطبيق طقس بسيط')" 
+            <button onclick="sendExample('Create a simple weather app')"
                     class="bg-gray-800 hover:bg-gray-700 text-sm px-4 py-2 rounded-full transition">
-              تطبيق طقس
+              Weather App
             </button>
-            <button onclick="sendExample('موقع portfolio شخصي')" 
+            <button onclick="sendExample('Personal portfolio website')"
                     class="bg-gray-800 hover:bg-gray-700 text-sm px-4 py-2 rounded-full transition">
               Portfolio
             </button>
@@ -106,14 +116,14 @@
       <div class="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19] to-transparent">
         <div class="max-w-3xl mx-auto">
           <div class="flex items-end gap-2 bg-white rounded-3xl p-2 shadow-2xl">
-            <textarea id="userInput" 
+            <textarea id="userInput" dir="auto"
                       rows="1"
                       class="flex-1 resize-none outline-none text-black px-4 py-3 rounded-2xl text-sm max-h-32"
-                      placeholder="تحدث مع Gemalot..."
+                      placeholder="Chat with Gemalot..."
                       oninput="this.style.height='auto'; this.style.height=this.scrollHeight+'px'"
                       onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); sendMessage()}"></textarea>
-            
-            <button onclick="sendMessage()" 
+
+            <button onclick="sendMessage()"
                     class="w-12 h-12 rounded-full gradient-bg flex items-center justify-center text-black font-bold text-xl hover:scale-105 transition shrink-0">
               ↑
             </button>
@@ -128,8 +138,8 @@
     <!-- Preview -->
     <section id="previewSection" class="hidden lg:flex flex-col w-[45%] border-r border-gray-800 bg-[#0f172a]">
       <div class="h-12 border-b border-gray-800 flex items-center justify-between px-4">
-        <span class="font-bold text-sm">معاينة حية</span>
-        <button onclick="togglePreview()" class="text-xs bg-gray-700 hover:bg-gray-600 px-3 py-1 rounded">إخفاء</button>
+        <span class="font-bold text-sm">Live Preview</span>
+        <button onclick="togglePreview()" class="text-xs bg-gray-700 hover:bg-gray-600 px-3 py-1 rounded">Hide</button>
       </div>
       <div class="flex-1 p-3">
         <iframe id="previewFrame" class="w-full h-full bg-white rounded-xl" sandbox="allow-scripts allow-same-origin"></iframe>
@@ -140,15 +150,66 @@
 <script>
   let lastGeneratedCode = "";
 
+  // ===== Ollama =====
+  // Browser equivalent of:
+  // import ollama from 'ollama'
+  // const response = await ollama.chat({
+  //   model: 'gemma4:e4b',
+  //   messages: [{ role: 'user', content: 'Hello!' }],
+  // })
+  // console.log(response.message.content)
+  const OLLAMA_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+  const GEMINI_API_KEY = "AQ.Ab8RN6JnGbu1FDwRq7Uj5lJgkDZGDjPkaRRFqujXrf8LL8lbCA";
+  const GEMINI_MODEL = "gemini-3.5-flash-lite";
+  const SYSTEM_PROMPT = [
+    "You are Gemalot inside Alislamiah API Studio.",
+    "LANGUAGE RULE: Always reply in the exact same language as the user's last message.",
+    "English in, English out. Arabic in, Arabic out. French in, French out. Same for every language.",
+    "If the user switches language, switch with them immediately.",
+    "The generated website must also be in the user's language, dir=\"rtl\" for Arabic, dir=\"ltr\" otherwise.",
+    "When the user asks for a website or app: one short sentence in their language, then complete code inside ```html ... ``` only, single file, Tailwind CDN, nothing after the code.",
+    "For normal questions, answer normally in their language, without code."
+  ].join("\n");
+  const OLLAMA_MODEL = "gemma4:31b"; // hosted cloud identifier; gemma4:e4b is local-only
+
+  let history = [
+    {
+      role: "system",
+      content: [
+        "You are Gemalot inside Alislamiah API Studio.",
+        "LANGUAGE RULE: Always reply in the exact same language as the user's last message.",
+        "English in, English out. Arabic in, Arabic out. French in, French out. Same for every language.",
+        "If the user switches language, switch with them immediately.",
+        "The generated website must also be in the user's language, dir=\"rtl\" for Arabic, dir=\"ltr\" otherwise.",
+        "When the user asks for a website or app: one short sentence in their language, then complete code inside ```html ... ``` only, single file, Tailwind CDN, nothing after the code.",
+        "For normal questions, answer normally in their language, without code."
+      ].join("\n")
+    }
+  ];
+
   function sendExample(text) {
     document.getElementById('userInput').value = text;
     sendMessage();
   }
 
-  function sendMessage() {
+  function detectLang(text) {
+    if (/[\u0600-\u06FF]/.test(text)) return 'ar';
+    if (/[àâçéèêëîïôûùüÿæœ]/i.test(text)) return 'fr';
+    return 'en';
+  }
+
+  const UI_TEXT = {
+    en: { thinking: "Gemalot is thinking...", error: "Could not connect to Gemini.\nCheck the Gemini API key\n\n" },
+    ar: { thinking: "Gemalot يفكر...", error: "تعذر الاتصال بـ Gemini.\nتأكد من مفتاح Gemini API\n\n" },
+    fr: { thinking: "Gemalot réfléchit...", error: "Impossible de se connecter à Gemini.\nVérifiez la clé API Gemini\n\n" }
+  };
+
+  async function sendMessage() {
     const input = document.getElementById('userInput');
     const text = input.value.trim();
     if (!text) return;
+
+    const lang = detectLang(text);
 
     const welcome = document.getElementById('welcomeBox');
     if (welcome) welcome.remove();
@@ -157,85 +218,110 @@
     input.value = '';
     input.style.height = 'auto';
 
-    // رد Gemalot
-    setTimeout(() => {
-      const reply = generateReply(text);
-      addMessage('ai', reply);
+    history.push({ role: 'user', content: text });
 
-      // استخراج الكود وعرضه
-      const codeMatch = reply.match(/```html([\s\S]*?)```/i);
+    // Gemalot reply
+    const aiDiv = addMessage('ai', UI_TEXT[lang].thinking);
+
+    try {
+      const reply = await generateReply(history, (thinking, content) => {
+        renderMessage(aiDiv, (thinking ? 'Thinking:\n' + thinking + '\n\nAnswer:\n' : '') + content);
+      });
+
+      // append the accumulated fields to the messages for the next request
+      history.push({ role: 'assistant', content: reply.content });
+      renderMessage(aiDiv, (reply.thinking ? 'Thinking:\n' + reply.thinking + '\n\nAnswer:\n' : '') + reply.content);
+
+      // Extract the code and preview it
+      const codeMatch = reply.content.match(/```html([\s\S]*?)```/i);
       if (codeMatch) {
         lastGeneratedCode = codeMatch[1].trim();
         showPreview(lastGeneratedCode);
+        onProjectReady(text, lang);
       }
-    }, 600);
+    } catch (e) {
+      renderMessage(aiDiv, UI_TEXT[lang].error + e.message);
+    }
   }
 
   function addMessage(role, content) {
     const container = document.getElementById('chatContainer');
     const div = document.createElement('div');
-    
-    div.className = role === 'user' 
+
+    div.className = role === 'user'
       ? 'msg-user text-white p-4 rounded-2xl max-w-[85%] mr-auto shadow-lg'
       : 'bg-white text-gray-900 p-4 rounded-2xl max-w-[85%] ml-auto shadow-lg';
-    
-    // تنسيق الكود
-    let formatted = content
+
+    renderMessage(div, content);
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    return div;
+  }
+
+  function renderMessage(div, content) {
+    div.dir = /[\u0600-\u06FF]/.test(content) ? 'rtl' : 'ltr';
+
+    // Format code
+    let formatted = escapeHtml(content)
       .replace(/```html([\s\S]*?)```/gi, '<pre class="bg-gray-100 p-3 rounded-lg overflow-x-auto text-xs my-2 text-left" dir="ltr"><code>$1</code></pre>')
       .replace(/\n/g, '<br>');
-    
+
     div.innerHTML = formatted;
-    container.appendChild(div);
+
+    const container = document.getElementById('chatContainer');
     container.scrollTop = container.scrollHeight;
   }
 
-  // ===== Gemalot (الرد داخل الصفحة) =====
-  function generateReply(prompt) {
-    const lower = prompt.toLowerCase();
+  function escapeHtml(text) {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
 
-    // رد بسيط حسب الطلب
-    let title = "موقع جديد";
-    if (lower.includes("مطعم")) title = "مطعم جزائري";
-    if (lower.includes("طقس")) title = "تطبيق الطقس";
-    if (lower.includes("portfolio") || lower.includes("شخصي")) title = "موقعي الشخصي";
+  // ===== Gemalot (Ollama) =====
+  async function generateReply(messages, onChunk) {
+    const response = await fetch(OLLAMA_URL + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + GEMINI_API_KEY },
+      body: JSON.stringify({
+        model: GEMINI_MODEL,
+        messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
+        stream: true
+      })
+    });
 
-    return `حسنًا، سأبني لك هذا الآن.
+    if (!response.ok) {
+      let detail = '';
+      try { detail = (await response.text()).slice(0, 300); } catch (e) {}
+      throw new Error('HTTP ' + response.status + (detail ? ' — ' + detail : ''));
+    }
 
-\`\`\`html
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title}</title>
-  <script src="https://cdn.tailwindcss.com"><\/script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
-    body { font-family: 'Cairo', sans-serif; }
-  </style>
-</head>
-<body class="bg-gradient-to-br from-orange-50 to-blue-50 min-h-screen">
-  <header class="bg-gradient-to-r from-yellow-400 via-orange-500 to-blue-500 text-white py-8 shadow-lg">
-    <div class="container mx-auto px-4 text-center">
-      <h1 class="text-3xl font-bold">${title}</h1>
-      <p class="mt-2 opacity-90">تم إنشاؤه بواسطة Gemalot داخل Alislamiah API Studio</p>
-    </div>
-  </header>
-  
-  <main class="container mx-auto px-4 py-12">
-    <div class="bg-white rounded-2xl shadow-xl p-8 text-center max-w-lg mx-auto">
-      <h2 class="text-2xl font-bold text-gray-800 mb-4">مرحبًا بك!</h2>
-      <p class="text-gray-600 mb-6">هذا الموقع تم بناؤه بالكامل عبر الدردشة مع Gemalot.</p>
-      <button class="bg-gradient-to-r from-yellow-400 to-orange-500 text-white font-bold px-8 py-3 rounded-full hover:scale-105 transition">
-        ابدأ الآن
-      </button>
-    </div>
-  </main>
-</body>
-</html>
-\`\`\`
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let thinking = '';
+    let content = '';
+    let buffer = '';
 
-تم إنشاء المشروع. يمكنك معاينته على اليمين أو تحميله.`;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        const clean = line.replace(/^data:\s*/, '').trim();
+        if (!clean || clean === '[DONE]') continue;
+        try {
+          const data = JSON.parse(clean);
+          const delta = data.choices?.[0]?.delta || {};
+          if (delta.reasoning_content) thinking += delta.reasoning_content;
+          if (delta.content) content += delta.content;
+          onChunk(thinking, content);
+        } catch (e) {}
+      }
+    }
+    return { thinking: thinking, content: content };
   }
 
   function showPreview(code) {
@@ -248,9 +334,101 @@
     document.getElementById('previewSection').classList.toggle('hidden');
   }
 
+
+  // ===== Website link / Install / Publish =====
+  let lastProjectType = "";
+
+  function onProjectReady(requestText, lang) {
+    const isApp = /تطبيق|app|application|android|gelodoors/i.test(requestText);
+    lastProjectType = isApp ? "app" : "website";
+
+    if (isApp) {
+      // App made on this platform: Install + Publish your app appear on top
+      document.getElementById('installBtn').classList.remove('hidden');
+      document.getElementById('publishBtn').classList.remove('hidden');
+      addMessage('ai', lang === 'ar'
+        ? 'تطبيقك جاهز. اضغط Install في الأعلى:\nInstall For Android\nOr\nGPA for Gelodoors\n(Gelodoors system for PC promoted by Alislamiah)'
+        : 'Your app is ready. Tap Install at the top:\nInstall For Android\nOr\nGPA for Gelodoors\n(Gelodoors system for PC promoted by Alislamiah)');
+    } else {
+      // Website made: give the user the link of his website
+      const slug = makeSlug(requestText);
+      const link = 'https://' + slug + '.Alislamiah.github.io/website';
+      localStorage.setItem('alislamiah-website-' + slug, lastGeneratedCode);
+      const div = addMessage('ai', lang === 'ar' ? 'موقعك جاهز، هذا رابط موقعك:' : 'Your website is ready, here is your website link:');
+      div.innerHTML += '<br><a href="' + link + '" target="_blank" class="text-blue-600 font-bold underline" dir="ltr">' + link + '</a>';
+    }
+  }
+
+  function makeSlug(text) {
+    const words = text.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim().split(/\s+/)
+      .filter(w => !['build','create','make','a','an','the','website','site','modern','simple','personal'].includes(w));
+    return (words.slice(0, 2).join('-') || 'my') ;
+  }
+
+  function showInstallOptions() {
+    if (!lastGeneratedCode) { alert('No project yet. Chat with Gemalot first.'); return; }
+    const choice = prompt('Install For Android\nOr\nGPA for Gelodoors\n(Gelodoors system for PC promoted by Alislamiah)\n\nType: Android  or  GPA');
+    if (!choice) return;
+    if (/gpa|gelodoors/i.test(choice)) {
+      // GPA for Gelodoors: a real package (ZIP + manifest), NOT a plain HTML file
+      const zip = new JSZip();
+      zip.file("index.html", lastGeneratedCode);
+      zip.file("manifest.json", JSON.stringify({
+        name: "Gemalot App",
+        version: "1.0.0",
+        entry: "index.html",
+        platform: "Gelodoors",
+        note: "Gelodoors system for PC promoted by Alislamiah"
+      }, null, 2));
+      zip.generateAsync({ type: "blob" }).then(content => {
+        saveAs(content, "app.gpa");
+      });
+    } else {
+      // Android: a real Android WebView project that builds a REAL installable APK.
+      // A browser cannot compile an APK, so renaming HTML to .apk would never install.
+      const zip = new JSZip();
+      zip.file("app/src/main/assets/index.html", lastGeneratedCode);
+      zip.file("app/src/main/AndroidManifest.xml", `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <application android:label="Gemalot App" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <activity android:name=".MainActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>`);
+      zip.file("app/src/main/java/com/alislamiah/gemalot/MainActivity.kt", `package com.alislamiah.gemalot
+import android.os.Bundle
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.appcompat.app.AppCompatActivity
+class MainActivity : AppCompatActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    val webView = WebView(this)
+    webView.settings.javaScriptEnabled = true
+    webView.settings.domStorageEnabled = true
+    webView.webViewClient = WebViewClient()
+    webView.loadUrl("file:///android_asset/index.html")
+    setContentView(webView)
+  }
+}`);
+      zip.file("app/build.gradle.kts", `plugins { id("com.android.application") id("org.jetbrains.kotlin.android") }
+android { namespace = "com.alislamiah.gemalot"; compileSdk = 34
+  defaultConfig { applicationId = "com.alislamiah.gemalot"; minSdk = 24; targetSdk = 34; versionCode = 1; versionName = "1.0" } }`);
+      zip.file("README-APK.txt", "To get the real APK:\n1. Open this folder in Android Studio\n2. Build > Build App Bundle(s) / APK(s) > Build APK(s)\n3. Install the generated app-debug.apk on Android");
+      zip.generateAsync({ type: "blob" }).then(content => {
+        saveAs(content, "app-android-project.zip");
+      });
+    }
+  }
+
   function downloadProject() {
     if (!lastGeneratedCode) {
-      alert('لا يوجد مشروع بعد. تحدث مع Gemalot أولاً.');
+      alert('No project yet. Chat with Gemalot first.');
       return;
     }
     const zip = new JSZip();
