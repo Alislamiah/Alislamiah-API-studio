@@ -27,6 +27,18 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+<div id="adminGate" style="position:fixed;inset:0;z-index:200;background:#0b0f19f2;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="max-width:400px;width:100%;background:#111827;border:1px solid #1f2937;border-radius:16px;padding:24px;text-align:center">
+    <div style="font-size:28px;margin-bottom:8px">🔐</div>
+    <h2 style="font-size:18px;font-weight:800;margin-bottom:8px">Alislamiah API Studio</h2>
+    <p style="font-size:13px;color:#9ca3af;line-height:1.6;margin-bottom:16px">هذه الصفحة تعمل فقط بحساب الأدمن.<br>سجّل الدخول ثم احفظ مفتاح Groq في Firestore.</p>
+    <input id="adminEmail" type="email" placeholder="Email" style="width:100%;padding:12px;margin-bottom:8px;border-radius:10px;border:1px solid #374151;background:#0b0f19;color:#fff">
+    <input id="adminPass" type="password" placeholder="Password" style="width:100%;padding:12px;margin-bottom:12px;border-radius:10px;border:1px solid #374151;background:#0b0f19;color:#fff">
+    <button type="button" id="adminLoginBtn" style="width:100%;padding:12px;border:none;border-radius:10px;font-weight:800;background:linear-gradient(90deg,#facc15,#f97316);color:#111">تسجيل الدخول</button>
+    <p id="adminGateMsg" style="font-size:12px;color:#f87171;margin-top:10px;min-height:18px"></p>
+  </div>
+</div>
+
 
   <!-- Header -->
   <header class="fixed top-0 w-full z-50 h-14 flex items-center justify-between px-4 gradient-bg shadow-lg">
@@ -59,6 +71,10 @@
          class="hidden bg-white/20 hover:bg-white/30 text-sm font-bold px-3 py-1.5 rounded-lg transition">
         Publish your app
       </a>
+      <button type="button" onclick="setupGroqKey()"
+              class="bg-black/30 hover:bg-black/40 text-sm font-bold px-3 py-1.5 rounded-lg transition">
+        مفتاح API
+      </button>
       <button onclick="downloadProject()"
               class="bg-white/20 hover:bg-white/30 text-sm font-bold px-3 py-1.5 rounded-lg transition">
         Download Project
@@ -150,17 +166,114 @@
 <script>
   let lastGeneratedCode = "";
 
-  // ===== Ollama =====
-  // Browser equivalent of:
-  // import ollama from 'ollama'
-  // const response = await ollama.chat({
-  //   model: 'gemma4:e4b',
-  //   messages: [{ role: 'user', content: 'Hello!' }],
-  // })
-  // console.log(response.message.content)
-  const OLLAMA_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
-  const GEMINI_API_KEY = "AQ.Ab8RN6JnGbu1FDwRq7Uj5lJgkDZGDjPkaRRFqujXrf8LL8lbCA";
-  const GEMINI_MODEL = "gemini-3.5-flash-lite";
+  // ===== Groq · GemalotGo — المفتاح من Firestore =====
+  // Document: system/secrets  field: groqApiKey
+  // القراءة/الكتابة للعميل: للأدمن فقط (انظر قواعد Firestore)
+  const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+  const GROQ_MODEL = "llama-3.3-70b-versatile";
+  const ADMIN_UID = "O9awkj9NPtSMCfdNB6fPynT6V3n1";
+
+  let cachedGroqKey = "";
+  let firebaseReady = null;
+
+  function loadFirebase() {
+    if (firebaseReady) return firebaseReady;
+    firebaseReady = (async () => {
+      const [{ initializeApp, getApps }, { getAuth, onAuthStateChanged }, { getFirestore, doc, getDoc, setDoc, serverTimestamp }] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js")
+      ]);
+      const firebaseConfig = {
+  apiKey: "AIzaSyCMaIevGgzFCdPDTj1yQklzLbKGsioKnHo",
+  authDomain: "alislamiah-api-studio.firebaseapp.com",
+  projectId: "alislamiah-api-studio",
+  storageBucket: "alislamiah-api-studio.firebasestorage.app",
+  messagingSenderId: "1079050614529",
+  appId: "1:1079050614529:web:30213b766cfc5f97f34d00",
+  measurementId: "G-NF7FTVCGF4"
+};
+      const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+      return { auth, db, doc, getDoc, setDoc, serverTimestamp, onAuthStateChanged };
+    })();
+    return firebaseReady;
+  }
+
+  async function fetchGroqKeyFromFirestore() {
+    const { auth, db, doc, getDoc } = await loadFirebase();
+    const user = auth.currentUser;
+    if (!user) throw new Error("LOGIN_REQUIRED");
+    if (user.uid !== ADMIN_UID) throw new Error("ADMIN_ONLY_KEY");
+    const snap = await getDoc(doc(db, "system", "secrets"));
+    if (!snap.exists()) throw new Error("NO_SECRET_DOC");
+    const key = (snap.data().groqApiKey || "").trim();
+    if (!key) throw new Error("NO_KEY");
+    cachedGroqKey = key;
+    return key;
+  }
+
+  async function getGroqKey() {
+    if (cachedGroqKey) return cachedGroqKey;
+    return fetchGroqKeyFromFirestore();
+  }
+
+  window.setupGroqKey = async function setupGroqKey() {
+    try {
+      const { auth, db, doc, setDoc, serverTimestamp } = await loadFirebase();
+      const user = auth.currentUser;
+      if (!user) {
+        alert("سجّل الدخول أولاً بحساب الأدمن (نفس حساب Alislamiah AI).");
+        return;
+      }
+      if (user.uid !== ADMIN_UID) {
+        alert("حفظ المفتاح في Firestore مسموح للأدمن فقط.");
+        return;
+      }
+      let current = "";
+      try { current = await fetchGroqKeyFromFirestore(); } catch (_) {}
+      const v = prompt("الصق مفتاح Groq ليُحفظ في Firestore → system/secrets.groqApiKey", current || "");
+      if (v === null) return;
+      const key = v.trim();
+      if (!key) {
+        alert("لم يتم الحفظ (فارغ).");
+        return;
+      }
+      await setDoc(doc(db, "system", "secrets"), {
+        groqApiKey: key,
+        updatedAt: serverTimestamp(),
+        updatedBy: user.uid
+      }, { merge: true });
+      cachedGroqKey = key;
+      alert("تم حفظ المفتاح في Firestore (system/secrets).");
+    } catch (e) {
+      alert("تعذر الحفظ: " + (e.message || e));
+    }
+  };
+
+  async function askGemalotGo(prompt, messages) {
+    const GROQ_KEY = await getGroqKey();
+    const bodyMessages = messages || [{ role: "user", content: prompt }];
+    const res = await fetch(GROQ_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + GROQ_KEY
+      },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: bodyMessages,
+        temperature: 0.7
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error?.message || data?.message || ("HTTP " + res.status));
+    }
+    return data.choices?.[0]?.message?.content || "";
+  }
+
   const SYSTEM_PROMPT = [
     "You are Gemalot inside Alislamiah API Studio.",
     "LANGUAGE RULE: Always reply in the exact same language as the user's last message.",
@@ -199,9 +312,9 @@
   }
 
   const UI_TEXT = {
-    en: { thinking: "Gemalot is thinking...", error: "Could not connect to Gemini.\nCheck the Gemini API key\n\n" },
-    ar: { thinking: "Gemalot يفكر...", error: "تعذر الاتصال بـ Gemini.\nتأكد من مفتاح Gemini API\n\n" },
-    fr: { thinking: "Gemalot réfléchit...", error: "Impossible de se connecter à Gemini.\nVérifiez la clé API Gemini\n\n" }
+    en: { thinking: "GemalotGo is thinking...", error: "Could not reach Groq.\n" },
+    ar: { thinking: "GemalotGo يفكر...", error: "تعذر الاتصال بـ Groq.\n" },
+    fr: { thinking: "GemalotGo réfléchit...", error: "Impossible de joindre Groq.\n" }
   };
 
   async function sendMessage() {
@@ -240,7 +353,21 @@
         onProjectReady(text, lang);
       }
     } catch (e) {
-      renderMessage(aiDiv, UI_TEXT[lang].error + e.message);
+      const em = String(e.message || e);
+      if (em === 'NO_KEY' || em === 'NO_SECRET_DOC') {
+        renderMessage(aiDiv, lang==='ar'
+          ? 'لا يوجد مفتاح في Firestore. اضغط «مفتاح API» (حساب الأدمن) لحفظ groqApiKey في system/secrets.'
+          : 'No key in Firestore. Tap API Key (admin) to save groqApiKey in system/secrets.');
+        try { setupGroqKey(); } catch(_){}
+      } else if (em === 'LOGIN_REQUIRED') {
+        renderMessage(aiDiv, lang==='ar' ? 'سجّل الدخول أولاً.' : 'Please sign in first.');
+      } else if (em === 'ADMIN_ONLY_KEY') {
+        renderMessage(aiDiv, lang==='ar'
+          ? 'قراءة المفتاح من Firestore مسموحة للأدمن فقط. لبقية المستخدمين يلزم Cloud Function.'
+          : 'Only admin can read the API key from Firestore. Others need a Cloud Function.');
+      } else {
+        renderMessage(aiDiv, UI_TEXT[lang].error + e.message);
+      }
     }
   }
 
@@ -279,49 +406,13 @@
       .replace(/>/g, '&gt;');
   }
 
-  // ===== Gemalot (Ollama) =====
+  // ===== GemalotGo via Groq =====
   async function generateReply(messages, onChunk) {
-    const response = await fetch(OLLAMA_URL + '/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + GEMINI_API_KEY },
-      body: JSON.stringify({
-        model: GEMINI_MODEL,
-        messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
-        stream: true
-      })
-    });
-
-    if (!response.ok) {
-      let detail = '';
-      try { detail = (await response.text()).slice(0, 300); } catch (e) {}
-      throw new Error('HTTP ' + response.status + (detail ? ' — ' + detail : ''));
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let thinking = '';
-    let content = '';
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop();
-      for (const line of lines) {
-        const clean = line.replace(/^data:\s*/, '').trim();
-        if (!clean || clean === '[DONE]') continue;
-        try {
-          const data = JSON.parse(clean);
-          const delta = data.choices?.[0]?.delta || {};
-          if (delta.reasoning_content) thinking += delta.reasoning_content;
-          if (delta.content) content += delta.content;
-          onChunk(thinking, content);
-        } catch (e) {}
-      }
-    }
-    return { thinking: thinking, content: content };
+    const cleaned = (messages || []).filter(m => m && m.role !== "system");
+    const fullMessages = [{ role: "system", content: SYSTEM_PROMPT }, ...cleaned];
+    const content = await askGemalotGo(null, fullMessages);
+    if (typeof onChunk === "function") onChunk("", content);
+    return { thinking: "", content: content };
   }
 
   function showPreview(code) {
@@ -437,6 +528,43 @@ android { namespace = "com.alislamiah.gemalot"; compileSdk = 34
       saveAs(content, "gemalot-project.zip");
     });
   }
+
+
+
+  // Admin login gate
+  (async function adminGateInit() {
+    try {
+      const { auth, onAuthStateChanged } = await loadFirebase();
+      const { signInWithEmailAndPassword, signOut } = await import("https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js");
+      const gate = document.getElementById("adminGate");
+      const msg = document.getElementById("adminGateMsg");
+      const btn = document.getElementById("adminLoginBtn");
+      if (btn) btn.onclick = async () => {
+        msg.textContent = "";
+        try {
+          await signInWithEmailAndPassword(auth, document.getElementById("adminEmail").value.trim(), document.getElementById("adminPass").value);
+        } catch (e) {
+          msg.textContent = e.message || String(e);
+        }
+      };
+      onAuthStateChanged(auth, async (u) => {
+        if (!u) {
+          if (gate) gate.style.display = "flex";
+          cachedGroqKey = "";
+          return;
+        }
+        if (u.uid !== ADMIN_UID) {
+          if (msg) msg.textContent = "هذا الحساب ليس حساب الأدمن.";
+          try { await signOut(auth); } catch (_) {}
+          if (gate) gate.style.display = "flex";
+          return;
+        }
+        if (gate) gate.style.display = "none";
+        try { await fetchGroqKeyFromFirestore(); } catch (_) {}
+      });
+    } catch (e) { console.warn(e); }
+  })();
+
 </script>
 </body>
 </html>

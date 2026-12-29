@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>حفظ مفتاح Groq — API Studio</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0b0f19;color:#fff;min-height:100vh;display:grid;place-items:center;padding:20px}
+.card{max-width:420px;width:100%;background:#111827;border:1px solid #1f2937;border-radius:16px;padding:24px}
+h1{font-size:18px;margin:0 0 8px}
+p{font-size:13px;color:#9ca3af;line-height:1.6}
+input{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #374151;background:#0b0f19;color:#fff;box-sizing:border-box}
+button{width:100%;padding:12px;margin-top:8px;border:none;border-radius:10px;font-weight:800;cursor:pointer}
+.primary{background:linear-gradient(90deg,#facc15,#f97316);color:#111}
+.msg{margin-top:12px;font-size:13px;min-height:20px}
+.ok{color:#4ade80}.err{color:#f87171}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🔐 حفظ مفتاح Groq في Firestore</h1>
+  <p>مشروع <b>alislamiah-api-studio</b><br>حساب الأدمن فقط · UID: <code style="font-size:11px">O9awkj9NPtSMCfdNB6fPynT6V3n1</code></p>
+  <input id="email" type="email" placeholder="Email الأدمن"/>
+  <input id="pass" type="password" placeholder="كلمة المرور"/>
+  <button class="primary" id="login">1) تسجيل الدخول</button>
+  <hr style="border-color:#1f2937;margin:16px 0"/>
+  <input id="key" type="password" placeholder="gsk_... مفتاح Groq"/>
+  <button class="primary" id="save">2) حفظ في system/secrets</button>
+  <div class="msg" id="msg"></div>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js";
+
+const ADMIN_UID = "O9awkj9NPtSMCfdNB6fPynT6V3n1";
+const firebaseConfig = {
+  apiKey: "AIzaSyCMaIevGgzFCdPDTj1yQklzLbKGsioKnHo",
+  authDomain: "alislamiah-api-studio.firebaseapp.com",
+  projectId: "alislamiah-api-studio",
+  storageBucket: "alislamiah-api-studio.firebasestorage.app",
+  messagingSenderId: "1079050614529",
+  appId: "1:1079050614529:web:30213b766cfc5f97f34d00",
+  measurementId: "G-NF7FTVCGF4"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const msg = (t, ok) => { const e = document.getElementById("msg"); e.className = "msg " + (ok ? "ok" : "err"); e.textContent = t; };
+
+document.getElementById("login").onclick = async () => {
+  try {
+    const cred = await signInWithEmailAndPassword(auth, email.value.trim(), pass.value);
+    if (cred.user.uid !== ADMIN_UID) {
+      msg("هذا ليس حساب الأدمن. UID: " + cred.user.uid, false);
+      return;
+    }
+    msg("تم الدخول كأدمن ✓", true);
+    try {
+      const s = await getDoc(doc(db, "system", "secrets"));
+      if (s.exists() && s.data().groqApiKey) key.value = s.data().groqApiKey;
+    } catch(_){}
+  } catch (e) { msg(e.message || String(e), false); }
+};
+
+document.getElementById("save").onclick = async () => {
+  try {
+    const u = auth.currentUser;
+    if (!u || u.uid !== ADMIN_UID) return msg("سجّل دخول الأدمن أولاً", false);
+    const groqApiKey = key.value.trim();
+    if (!groqApiKey.startsWith("gsk_")) return msg("المفتاح يجب أن يبدأ بـ gsk_", false);
+    await setDoc(doc(db, "system", "secrets"), {
+      groqApiKey,
+      updatedAt: serverTimestamp(),
+      updatedBy: u.uid
+    }, { merge: true });
+    msg("تم الحفظ في system/secrets.groqApiKey ✓", true);
+  } catch (e) { msg(e.message || String(e), false); }
+};
+</script>
+</body>
+</html>
