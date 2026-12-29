@@ -71,10 +71,6 @@
          class="hidden bg-white/20 hover:bg-white/30 text-sm font-bold px-3 py-1.5 rounded-lg transition">
         Publish your app
       </a>
-      <button type="button" onclick="setupGroqKey()"
-              class="bg-black/30 hover:bg-black/40 text-sm font-bold px-3 py-1.5 rounded-lg transition">
-        مفتاح API
-      </button>
       <button onclick="downloadProject()"
               class="bg-white/20 hover:bg-white/30 text-sm font-bold px-3 py-1.5 rounded-lg transition">
         Download Project
@@ -206,12 +202,26 @@
     const user = auth.currentUser;
     if (!user) throw new Error("LOGIN_REQUIRED");
     if (user.uid !== ADMIN_UID) throw new Error("ADMIN_ONLY_KEY");
-    const snap = await getDoc(doc(db, "system", "secrets"));
-    if (!snap.exists()) throw new Error("NO_SECRET_DOC");
-    const key = (snap.data().groqApiKey || "").trim();
-    if (!key) throw new Error("NO_KEY");
-    cachedGroqKey = key;
-    return key;
+    try {
+      // force server read (not cache-only) — fails clearly if Firestore not created
+      const snap = await getDoc(doc(db, "system", "secrets"));
+      if (!snap.exists()) throw new Error("NO_SECRET_DOC");
+      const key = (snap.data().groqApiKey || "").trim();
+      if (!key) throw new Error("NO_KEY");
+      cachedGroqKey = key;
+      return key;
+    } catch (e) {
+      const m = String(e && (e.message || e.code) || e);
+      if (/offline|unavailable|Failed to get document/i.test(m)) {
+        throw new Error(
+          "FIRESTORE_OFFLINE: لم يتم الاتصال بـ Firestore. تأكد أنك أنشأت قاعدة Firestore في مشروع alislamiah-api-studio (Build → Firestore Database → Create database) ثم انشر القواعد وأعد تحميل الصفحة."
+        );
+      }
+      if (/permission-denied/i.test(m)) {
+        throw new Error("PERMISSION: القواعد ترفض القراءة. انشر قواعد الأدمن وتأكد أن UID = O9awkj9NPtSMCfdNB6fPynT6V3n1");
+      }
+      throw e;
+    }
   }
 
   async function getGroqKey() {
@@ -219,37 +229,9 @@
     return fetchGroqKeyFromFirestore();
   }
 
-  window.setupGroqKey = async function setupGroqKey() {
-    try {
-      const { auth, db, doc, setDoc, serverTimestamp } = await loadFirebase();
-      const user = auth.currentUser;
-      if (!user) {
-        alert("سجّل الدخول أولاً بحساب الأدمن (نفس حساب Alislamiah AI).");
-        return;
-      }
-      if (user.uid !== ADMIN_UID) {
-        alert("حفظ المفتاح في Firestore مسموح للأدمن فقط.");
-        return;
-      }
-      let current = "";
-      try { current = await fetchGroqKeyFromFirestore(); } catch (_) {}
-      const v = prompt("الصق مفتاح Groq ليُحفظ في Firestore → system/secrets.groqApiKey", current || "");
-      if (v === null) return;
-      const key = v.trim();
-      if (!key) {
-        alert("لم يتم الحفظ (فارغ).");
-        return;
-      }
-      await setDoc(doc(db, "system", "secrets"), {
-        groqApiKey: key,
-        updatedAt: serverTimestamp(),
-        updatedBy: user.uid
-      }, { merge: true });
-      cachedGroqKey = key;
-      alert("تم حفظ المفتاح في Firestore (system/secrets).");
-    } catch (e) {
-      alert("تعذر الحفظ: " + (e.message || e));
-    }
+  window.setupGroqKey = function setupGroqKey() {
+    /* واجهة المحادثة لا تطلب المفتاح — يُحفظ من Firebase Console فقط */
+    console.info("API key is managed in Firestore system/secrets (Console).");
   };
 
   async function askGemalotGo(prompt, messages) {
@@ -356,9 +338,9 @@
       const em = String(e.message || e);
       if (em === 'NO_KEY' || em === 'NO_SECRET_DOC') {
         renderMessage(aiDiv, lang==='ar'
-          ? 'لا يوجد مفتاح في Firestore. اضغط «مفتاح API» (حساب الأدمن) لحفظ groqApiKey في system/secrets.'
-          : 'No key in Firestore. Tap API Key (admin) to save groqApiKey in system/secrets.');
-        try { setupGroqKey(); } catch(_){}
+          ? 'الخدمة غير جاهزة حالياً. تأكد من حفظ المفتاح في Firestore (system/secrets) من لوحة Firebase.'
+          : 'Service not ready. Ensure groqApiKey exists in Firestore system/secrets.');
+        
       } else if (em === 'LOGIN_REQUIRED') {
         renderMessage(aiDiv, lang==='ar' ? 'سجّل الدخول أولاً.' : 'Please sign in first.');
       } else if (em === 'ADMIN_ONLY_KEY') {
@@ -366,7 +348,7 @@
           ? 'قراءة المفتاح من Firestore مسموحة للأدمن فقط. لبقية المستخدمين يلزم Cloud Function.'
           : 'Only admin can read the API key from Firestore. Others need a Cloud Function.');
       } else {
-        renderMessage(aiDiv, UI_TEXT[lang].error + e.message);
+        renderMessage(aiDiv, UI_TEXT[lang].error + (e.message || e));
       }
     }
   }
